@@ -1,0 +1,25 @@
+# Exclude paper folder
+paper/
+
+# Exclude compressed files
+*.7z
+*.zip
+*.rar
+*.tar
+*.tar.gz
+*.tgz
+
+# Exclude C# build artifacts
+csharp_port/bin/
+csharp_port/obj/
+csharp_port/.vs/
+csharp_ref/bin/
+csharp_ref/obj/
+csharp_ref/.vs/
+
+# Exclude temporary and cache files
+*.user
+*.suo
+*.cache
+*.log
+

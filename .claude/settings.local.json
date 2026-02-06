@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "mcp__tavily__tavily_search",
+      "Bash(\"D:\\\\Program Files\\\\MATLAB\\\\R2024a\\\\bin\\\\matlab.exe\":*)",
+      "Bash(\"D:\\\\Program Files\\\\MATLAB\\\\R2023b\\\\bin\\\\matlab.exe\" -batch \"run\\(''check_differences.m''\\)\")",
+      "Bash(\"D:\\\\Polyspace\\\\R2024a\\\\bin\\\\matlab.exe\" -batch \"run\\(''check_differences.m''\\)\")",
+      "Bash(\"D:\\\\Polyspace\\\\R2024a\\\\bin\\\\matlab.exe\" -nosplash -nodesktop -r \"addpath\\(''d:\\\\Polyspace\\\\Works\\\\KF\\(XYZ\\)''\\); run\\(''check_differences.m''\\); exit\")",
+      "Bash(python:*)",
+      "Bash(\"C:\\\\Program Files\\\\Microsoft Visual Studio\\\\2022\\\\Professional\\\\MSBuild\\\\Current\\\\Bin\\\\MSBuild.exe\":*)",
+      "Bash(powershell:*)",
+      "Bash(git checkout:*)",
+      "Bash(git mv:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(wc:*)",
+      "Bash(cat:*)",
+      "Bash(tr:*)",
+      "Bash(dotnet build:*)"
+    ]
+  }
+}
