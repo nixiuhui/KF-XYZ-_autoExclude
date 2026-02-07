@@ -75,7 +75,7 @@ function plot_results(file_path_arg)
     legend_items = h_valid;
     if ~isempty(x_out)
         h_out = plot(ax, x_out, y_out, 'rx', ...
-            'MarkerSize',8, 'LineStyle', 'none', 'DisplayName', 'Raw Meas (Outlier)');
+            'MarkerSize',4, 'LineStyle', 'none', 'DisplayName', 'Raw Meas (Outlier)');
         legend_items = [legend_items, h_out];
     end
     

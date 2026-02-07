@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -25,21 +26,18 @@ namespace csharp_port
 
             if (value != null && value.IsFilterOpen == "Yes")
             {
-                double smoothness = 1.0;
-                double sensitivity = 1.0;
-
-                if (value != null && value.IsFilterOpen == "Yes")
+                string configPath = "algorithm_settings.txt";
+                string checkDir = Directory.GetCurrentDirectory();
+                for (int i = 0; i < 5; i++)
                 {
-                    // Safe parsing with default fallbacks
-                    if (!double.TryParse(value.SmoothnessFactor, out smoothness)) smoothness = 1.0;
-                    if (!double.TryParse(value.OutlierSensitivity, out sensitivity)) sensitivity = 1.0;
-
-                    // Clamp values to valid ranges (0.1 - 5.0) as per KforEkfFilter requirements
-                    smoothness = Math.Max(0.1, Math.Min(5.0, smoothness));
-                    sensitivity = Math.Max(0.1, Math.Min(5.0, sensitivity));
+                    string potential = Path.Combine(checkDir, "algorithm_settings.txt");
+                    if (File.Exists(potential)) { configPath = potential; break; }
+                    DirectoryInfo parent = Directory.GetParent(checkDir);
+                    if (parent == null) break;
+                    checkDir = parent.FullName;
                 }
-
-                _usblFilter = new RealTimeTrajectoryProcessor(sensitivity, smoothness);
+                var cfg = AlgorithmConfig.Load(configPath);
+                _usblFilter = new RealTimeTrajectoryProcessor(cfg.max_allowed_speed, cfg.smoothness_factor, false, cfg.dt_cap_seconds, cfg.max_consecutive_outliers);
                 _usblFilter.OnLog += OnUsblFilterLog;// 重新订阅
 
                 _usblFilter.Reset();
@@ -68,9 +66,27 @@ namespace csharp_port
             {
                 try
                 {
-                    // 执行滤波
-                    var filteredPos = _usblFilter.ProcessPoint(itemClassURCWRangeInfo.beaconEastUTM, itemClassURCWRangeInfo.beaconNorthUTM,
-                        itemClassURCWRangeInfo.beaconDownUTM, itemClassURCWRangeInfo.dateTime);
+                    double s = itemClassURCWRangeInfo.slantRangeValue;
+                    FilterResult filteredPos;
+                    if (!double.IsNaN(s) && s > 0)
+                    {
+                        filteredPos = _usblFilter.ProcessPoint(
+                            itemClassURCWRangeInfo.beaconEastUTM,
+                            itemClassURCWRangeInfo.beaconNorthUTM,
+                            itemClassURCWRangeInfo.beaconDownUTM,
+                            s,
+                            itemClassURCWRangeInfo.dateTime
+                        );
+                    }
+                    else
+                    {
+                        filteredPos = _usblFilter.ProcessPoint(
+                            itemClassURCWRangeInfo.beaconEastUTM,
+                            itemClassURCWRangeInfo.beaconNorthUTM,
+                            itemClassURCWRangeInfo.beaconDownUTM,
+                            itemClassURCWRangeInfo.dateTime
+                        );
+                    }
                     return filteredPos;
                 }
                 catch (Exception)

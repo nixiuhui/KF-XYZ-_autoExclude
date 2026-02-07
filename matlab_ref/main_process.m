@@ -3,6 +3,9 @@
 
 clear; clc; close all;rehash toolboxcache;
 
+addpath(genpath('D:\Program Files\MATLAB\R2024a\works\KF(XYZ)_autoExclude'));
+cd("D:\Program Files\MATLAB\R2024a\works\KF(XYZ)_autoExclude\matlab_ref\");
+
 % Configuration
 % Data directory is sibling to matlab_ref, i.e., ../data
 input_dir = fullfile(fileparts(pwd), 'data'); 

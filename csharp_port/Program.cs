@@ -10,9 +10,10 @@ namespace csharp_port
 {
     class AlgorithmConfig
     {
-        public double SmoothnessFactor { get; set; } = 1.0;
-        public double MaxAllowedSpeed { get; set; } = 1.0;
-        public int MaxConsecutiveOutliers { get; set; } = 5;
+        public double smoothness_factor { get; set; } = 1.0;
+        public double max_allowed_speed { get; set; } = 1.0;
+        public int max_consecutive_outliers { get; set; } = 5;
+        public double dt_cap_seconds { get; set; } = 30.0;
 
         public static AlgorithmConfig Load(string filePath)
         {
@@ -37,10 +38,10 @@ namespace csharp_port
                         string valStr = parts[1].Trim();
                         if (double.TryParse(valStr, NumberStyles.Any, CultureInfo.InvariantCulture, out double val))
                         {
-                            if (key == "smoothness_factor") config.SmoothnessFactor = val;
-                            else if (key == "max_allowed_speed") config.MaxAllowedSpeed = val;
-                            else if (key == "outlier_sensitivity") config.MaxAllowedSpeed = val; // Backward compatibility
-                            else if (key == "max_consecutive_outliers") config.MaxConsecutiveOutliers = Math.Max(1, (int)Math.Round(val));
+                            if (key == "smoothness_factor") config.smoothness_factor = val;
+                            else if (key == "max_allowed_speed") config.max_allowed_speed = val;
+                            else if (key == "max_consecutive_outliers") config.max_consecutive_outliers = Math.Max(1, (int)Math.Round(val));
+                            else if (key == "dt_cap_seconds") config.dt_cap_seconds = val;
                         }
                     }
                 }
@@ -51,10 +52,10 @@ namespace csharp_port
             }
 
             // Validate
-            if (config.SmoothnessFactor < 0.1 || config.SmoothnessFactor > 10.0)
-                Console.WriteLine($"Warning: SmoothnessFactor {config.SmoothnessFactor:F2} out of typical range.");
-            if (config.MaxAllowedSpeed < 0.1 || config.MaxAllowedSpeed > 10.0)
-                Console.WriteLine($"Warning: MaxAllowedSpeed {config.MaxAllowedSpeed:F2} out of typical range.");
+            if (config.smoothness_factor < 0.1 || config.smoothness_factor > 10.0)
+                Console.WriteLine($"Warning: SmoothnessFactor {config.smoothness_factor:F2} out of typical range.");
+            if (config.max_allowed_speed < 0.1 || config.max_allowed_speed > 10.0)
+                Console.WriteLine($"Warning: MaxAllowedSpeed {config.max_allowed_speed:F2} out of typical range.");
 
             return config;
         }
@@ -131,9 +132,10 @@ namespace csharp_port
                 return;
             }
 
-            double maxAllowedSpeed = config.MaxAllowedSpeed;
-            double smoothnessFactor = config.SmoothnessFactor;
-            int maxConsecutiveOutliers = config.MaxConsecutiveOutliers;
+            double maxAllowedSpeed = config.max_allowed_speed;
+            double smoothnessFactor = config.smoothness_factor;
+            int maxConsecutiveOutliers = config.max_consecutive_outliers;
+            double dtGateCapSeconds = config.dt_cap_seconds;
 
             Console.WriteLine($"Processing {files.Count} CSV file(s)...");
             Console.WriteLine();
@@ -146,7 +148,7 @@ namespace csharp_port
                 string fileName = Path.GetFileName(file);
                 try
                 {
-                    ProcessFile(file, maxAllowedSpeed, smoothnessFactor, maxConsecutiveOutliers);
+                    ProcessFile(file, maxAllowedSpeed, smoothnessFactor, maxConsecutiveOutliers, dtGateCapSeconds);
                     successCount++;
                     Console.WriteLine($"[OK] Processed: {fileName}");
                 }
@@ -182,7 +184,7 @@ namespace csharp_port
             }
         }
 
-        static void ProcessFile(string filePath, double maxAllowedSpeed, double smoothness, int maxConsecutiveOutliers)
+        static void ProcessFile(string filePath, double maxAllowedSpeed, double smoothness, int maxConsecutiveOutliers, double dtGateCapSeconds)
         {
             string fileName = Path.GetFileName(filePath);
 
@@ -314,7 +316,7 @@ namespace csharp_port
                 double distToLast = Math.Sqrt(dxLast * dxLast + dyLast * dyLast);
                 double dtToLast = (data[k].Time - data[lastValidIdxCurrent].Time).TotalSeconds;
                 if (dtToLast <= 0) dtToLast = defaultDt;
-                if (dtToLast > 30) dtToLast = 30;
+                if (dtToLast > dtGateCapSeconds) dtToLast = dtGateCapSeconds;
                 double dynamicLimit = maxAllowedSpeed * dtToLast;
                 distArr.Add(distToLast);
                 dmaxArr.Add(dynamicLimit);
@@ -368,7 +370,7 @@ namespace csharp_port
             // Header Cleaning: remove only previous C_* columns and underscore legacy fields
             List<int> indicesToKeep = new List<int>();
             List<string> cleanHeaders = new List<string>();
-            string[] prefixes = new string[] { "C_","last_idx","trace_id" };
+            string[] prefixes = new string[] { "C_" };
             for (int i = 0; i < headers.Length; i++)
             {
                 string h = headers[i].Trim();

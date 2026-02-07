@@ -25,6 +25,7 @@ namespace csharp_port
         /// 值越大，滤波器越信任模型预测，输出更平滑但可能滞后。
         /// </summary>
         private readonly double _smoothness;
+        private readonly double _gateDtCapSeconds;
 
         /// <summary>
         /// 默认时间步长（单位：秒），在无法计算有效时间间隔时使用。
@@ -59,7 +60,7 @@ namespace csharp_port
         /// 允许的最大连续异常点数量（默认为 5 帧）。
         /// 超过后认为目标跟踪丢失，将使用当前测量值重新初始化滤波器。
         /// </summary>
-        private readonly int _maxConsecutiveOutliers = 5;
+        private readonly int _maxConsecutiveOutliers;
 
         /// <summary>
         /// 速度门限（m/s），用于计算动态Dmax
@@ -82,11 +83,13 @@ namespace csharp_port
         /// <param name="sensitivity">灵敏度</param>
         /// <param name="smoothness">平滑度</param>
         /// <param name="useFixedDt">是否使用固定时间步长</param>
-        public RealTimeTrajectoryProcessor(double sensitivity, double smoothness, bool useFixedDt = false)
+        public RealTimeTrajectoryProcessor(double sensitivity, double smoothness, bool useFixedDt = false, double gateDtCapSeconds = 30.0, int maxConsecutiveOutliers = 5)
         {
             _sensitivity = sensitivity;
             _smoothness = smoothness;
             _useFixedDt = useFixedDt;
+            _gateDtCapSeconds = gateDtCapSeconds;
+            _maxConsecutiveOutliers = maxConsecutiveOutliers;
             _filter = new KFORFilter();
         }
 
@@ -100,6 +103,7 @@ namespace csharp_port
         /// <returns>滤波结果</returns>
         public FilterResult ProcessPoint(double east, double north, double z, DateTime currentTime)
         {
+            // Backward-compatible path: slantD derived from coordinates
             // 首帧：初始化滤波器
             if (_frameCount == 0)
             {
@@ -125,20 +129,19 @@ namespace csharp_port
         double distToLast = Math.Sqrt(dxLast * dxLast + dyLast * dyLast);
         double dtToLast = (_frameCount == 0) ? _defaultDt : (currentTime - _lastValidTime).TotalSeconds;
         if (dtToLast <= 0) dtToLast = _defaultDt;
-        if (dtToLast > 30) dtToLast = 30;
+        if (dtToLast > _gateDtCapSeconds) dtToLast = _gateDtCapSeconds;
         double dynamicLimit = _maxSpeed * dtToLast;
         bool forceOutlier = distToLast > dynamicLimit;
         _filter.SetForceOutlier(forceOutlier);
 
             // 执行滤波
-        double slantD = Math.Sqrt(east * east + north * north + z * z);
-        var res = _filter.Step(east, north, z, slantD, dt);
+        var res = _filter.Step(east, north, z, dt);
 
             // 异常与重置逻辑
             if (res.IsOutlier)
             {
                 _consecutiveOutliers++;
-                if (_consecutiveOutliers > _maxConsecutiveOutliers)
+                if (_consecutiveOutliers >= _maxConsecutiveOutliers)
                 {
                     OnLog?.Invoke($"Frame {_frameCount + 1}: Track lost. Resetting filter.");
 
@@ -152,6 +155,84 @@ namespace csharp_port
                     res.ZDeep = z;
                     res.IsOutlier = false;
                     res.Sigma = Math.Sqrt(300.0); // 对应 P = 100*I
+
+                    _consecutiveOutliers = 0;
+                    _lastValidMeas[0] = east; _lastValidMeas[1] = north; _lastValidMeas[2] = z;
+                    _lastValidTime = currentTime;
+                }
+            }
+            else
+            {
+                _consecutiveOutliers = 0;
+                _lastValidMeas[0] = east; _lastValidMeas[1] = north; _lastValidMeas[2] = z;
+                _lastValidTime = currentTime;
+            }
+
+            _frameCount++;
+
+            return res;
+        }
+
+        /// <summary>
+        /// Process one 3D point with external slant range input
+        /// </summary>
+        /// <param name="east">X coordinate (East)</param>
+        /// <param name="north">Y coordinate (North)</param>
+        /// <param name="z">Z coordinate</param>
+        /// <param name="slantD">External slant range (meters)</param>
+        /// <param name="currentTime">Current timestamp</param>
+        /// <returns>Filter result</returns>
+        public FilterResult ProcessPoint(double east, double north, double z, double slantD, DateTime currentTime)
+        {
+            // First frame init
+            if (_frameCount == 0)
+            {
+                _filter.Init(east, north, z, _sensitivity, _smoothness);
+                _maxSpeed = _filter.MaxSpeedThreshold;
+                _lastTime = currentTime;
+                _lastValidTime = currentTime;
+                _lastValidMeas[0] = east; _lastValidMeas[1] = north; _lastValidMeas[2] = z;
+            }
+
+            // Compute dt
+            double dt = _defaultDt;
+            if (!_useFixedDt && _frameCount > 0)
+            {
+                var diff = (currentTime - _lastTime).TotalSeconds;
+                dt = diff > 0 ? diff : _defaultDt;
+                _lastTime = currentTime;
+            }
+
+            // Pre-step distance gate
+            double dxLast = east - _lastValidMeas[0];
+            double dyLast = north - _lastValidMeas[1];
+            double distToLast = Math.Sqrt(dxLast * dxLast + dyLast * dyLast);
+            double dtToLast = (_frameCount == 0) ? _defaultDt : (currentTime - _lastValidTime).TotalSeconds;
+            if (dtToLast <= 0) dtToLast = _defaultDt;
+            if (dtToLast > _gateDtCapSeconds) dtToLast = _gateDtCapSeconds;
+            double dynamicLimit = _maxSpeed * dtToLast;
+            bool forceOutlier = distToLast > dynamicLimit;
+            _filter.SetForceOutlier(forceOutlier);
+
+            // Filter step using external slantD
+            var res = _filter.Step(east, north, z, slantD, dt);
+
+            // Outlier and reset logic
+            if (res.IsOutlier)
+            {
+                _consecutiveOutliers++;
+                if (_consecutiveOutliers >= _maxConsecutiveOutliers)
+                {
+                    OnLog?.Invoke($"Frame {_frameCount + 1}: Track lost. Resetting filter.");
+
+                    _filter.Init(east, north, z, _sensitivity, _smoothness);
+                    _maxSpeed = _filter.MaxSpeedThreshold;
+
+                    res.XEast = east;
+                    res.YNorth = north;
+                    res.ZDeep = z;
+                    res.IsOutlier = false;
+                    res.Sigma = Math.Sqrt(300.0);
 
                     _consecutiveOutliers = 0;
                     _lastValidMeas[0] = east; _lastValidMeas[1] = north; _lastValidMeas[2] = z;
