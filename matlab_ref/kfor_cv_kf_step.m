@@ -25,12 +25,8 @@ function [X_filt, filter_state, is_outlier] = kfor_cv_kf_step(x, y, z, slant_d, 
     sigma_acc = filter_state.sigma_acc;
     max_speed = filter_state.max_speed;
     
-    % Ensure dt is a scalar (extract if needed)
-    if isscalar(dt)
-        dt = double(dt);
-    else
-        dt = double(dt(1)); % Take first element if array
-    end
+    % Ensure dt is a scalar (extract first element) and cast to double
+    dt = double(dt(1));
     
     % Ensure other inputs are scalars/properly sized
     x = double(x);

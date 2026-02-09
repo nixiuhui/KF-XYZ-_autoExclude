@@ -21,7 +21,7 @@
     filter_state.Pk = eye(6) * 100.0;
     
     % Configuration
-    filter_state.sigma_acc = 0.05 * smoothness_factor;;
+    filter_state.sigma_acc = 0.05 * smoothness_factor;
     filter_state.max_speed = max_allowed_speed;
     
     % Store Base Angular Accuracy for Dynamic R calculation

@@ -88,7 +88,13 @@ function plot_results(file_path_arg)
             uistack(h_kf, 'top');
         catch
         end
+    else
+        h_kf = [];
     end
+    
+    % Align variable names used in data tip callback
+    h_raw = h_valid;
+    h_filt = h_kf;
     
     % Add Legend
     legend(ax, legend_items, 'Location', 'best');

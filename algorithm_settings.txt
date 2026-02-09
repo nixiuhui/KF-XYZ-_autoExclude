@@ -31,7 +31,7 @@ smoothness_factor: 1
 %  - 1.0（默认）：Max Speed = 1.0 m/s（约 2节）  → 低速 ROV/AUV
 %  - 4.0（偏宽容）：Max Speed =4.0 m/s（约 8节） → 船只航行或噪声大
 %  - 5.0（宽容）：Max Speed = 5.0 m/s（约 10 节）→ 极少误杀，仅剔除瞬移点
-max_allowed_speed: 3
+max_allowed_speed:5
 
 max_consecutive_outliers: 5
 dt_cap_seconds: 30

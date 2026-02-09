@@ -11,7 +11,7 @@ namespace csharp_port
     class AlgorithmConfig
     {
         public double smoothness_factor { get; set; } = 1.0;
-        public double max_allowed_speed { get; set; } = 1.0;
+        public double max_allowed_speed { get; set; } = 3.0;
         public int max_consecutive_outliers { get; set; } = 5;
         public double dt_cap_seconds { get; set; } = 30.0;
 
